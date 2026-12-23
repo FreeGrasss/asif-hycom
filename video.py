@@ -19,13 +19,14 @@ SCALE = [0, .25, .5, .75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5]                        
 rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in COLOURS], float)
 ramp = lambda x: np.stack([np.interp(np.clip(x, 0, 1) * (len(rgb) - 1), range(len(rgb)), rgb[:, i]) for i in range(3)], -1)
 v = F["lo"] + (np.arange(256) - 2) * (F["hi"] - F["lo"]) / 253
-LUT = ramp(np.interp(v, SCALE, np.linspace(0, 1, len(SCALE)))).astype(np.uint8); LUT[0] = (186, 179, 164); LUT[1] = (16, 36, 56)
+TO = .7                                                    # the standard look of the page: all the colours on 0 to 70% of the scale, and dark land
+LUT = ramp(np.interp(v, SCALE, np.linspace(0, 1, len(SCALE))) / TO).astype(np.uint8); LUT[0] = (44, 47, 52); LUT[1] = (16, 36, 56)
 W, TOP, LOW = 1080, 84, 86
 font = lambda n, bold=True: ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf", n)
 base = Image.new("RGB", (W, TOP + W + LOW), "white"); g = ImageDraw.Draw(base); INK = "#13293d"
 g.text((24, 24), "Arctic sea ice thickness", font=font(32), fill=INK)
 x0, x1, y = 24, 640, TOP + W + 16
-base.paste(Image.fromarray(np.repeat(ramp(np.linspace(0, 1, x1 - x0))[None].astype(np.uint8), 24, 0)), (x0, y))
+base.paste(Image.fromarray(np.repeat(ramp(np.linspace(0, 1, x1 - x0) / TO)[None].astype(np.uint8), 24, 0)), (x0, y))
 for i, s in enumerate(SCALE):
     g.text((x0 + (x1 - x0) * i / (len(SCALE) - 1), y + 30), f"{s:g}", font=font(16), fill=INK, anchor="la" if i == 0 else "ra" if i == len(SCALE) - 1 else "ma")
 g.text((x1 + 12, y + 1), "m", font=font(18), fill=INK)
