@@ -1,5 +1,4 @@
-"""When the cache of the workflow is empty: take the maps that are online already, instead of asking the Navy's server again.
-Looks at this repository's own site first, then at asif-gifs, where the maps were made until 23 December 2026."""
+"""When the cache of the workflow is empty: take the maps that are online already, instead of asking the Navy's server again."""
 import json, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,8 +16,9 @@ def get(url):
 
 
 if (OUT / "hycom.json").exists():
-    raise SystemExit("[seed] the maps are in the cache")
-for home in ("https://freegrasss.github.io/asif-hycom/", "https://freegrasss.github.io/asif-gifs/hycom/"):
+    print("[seed] the maps are in the cache")
+    raise SystemExit(0)
+for home in ("https://freegrasss.github.io/asif-hycom/",):
     try:
         d = json.loads(get(home + "hycom.json"))
     except Exception as e:
