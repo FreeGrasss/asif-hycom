@@ -1,0 +1,26 @@
+name: Video of the year
+# By hand only: makes a video of the daily thickness maps, for the forum. The result is on the branch "video" (replaced every time).
+on:
+  workflow_dispatch:
+    inputs:
+      start: { description: "First day (YYYY-MM-DD), empty = all", required: false, default: "" }
+      end: { description: "Last day (YYYY-MM-DD), empty = newest", required: false, default: "" }
+permissions:
+  contents: write
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q numpy pillow && sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
+      - uses: actions/cache/restore@v4
+        with: { path: site/hycom, key: "maps-none", restore-keys: "maps-" }
+      - run: mkdir -p site/hycom && cd site && python ../seed.py && python ../video.py
+        env: { START: "${{ inputs.start }}", END: "${{ inputs.end }}" }
+      - run: |
+          cd site/video && git init -q -b video && git add -A
+          git -c user.name="asif-hycom" -c user.email="actions@github.com" commit -qm "Video of the year"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" video
