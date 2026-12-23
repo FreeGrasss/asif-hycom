@@ -189,6 +189,14 @@ def make(day, keys, src, poles, again=False):
     print(f"[hycom] {day}: {', '.join(want)} in {time.time() - s:.0f} s", flush=True)
 
 
+def past_day(day, keys, src, poles, again=False):
+    """A day of the past. The server misses a few (5 March 2026, for example): say so and go on with the next one."""
+    try:
+        make(day, keys, src, poles, again=again)
+    except KeyError as e:
+        print(f"[hycom] {day} is left out: {e}", flush=True)
+
+
 def main():
     OUT.mkdir(exist_ok=True); year = pd.Timestamp.utcnow().year
     poles = {False: Pole(True), True: Pole(False)}; years = {}
@@ -225,11 +233,11 @@ def main():
         except Exception as e:
             print(f"[hycom] no new forecast: {e!r}")
         for d in list(plan)[1:]:
-            make(d, plan[d], past(d), poles, again=d in redo); redo.discard(d)
+            past_day(d, plan[d], past(d), poles, again=d in redo); redo.discard(d)
         for d in weeks:
-            make(d, YEAR, past(d), poles)
+            past_day(d, YEAR, past(d), poles)
         for n in range(DAYS, WEEKS * 7):                     # last, because nothing waits for it: every day of the year
-            d = date(newest - pd.Timedelta(days=n)); make(d, (DAILY,), past(d), poles)
+            d = date(newest - pd.Timedelta(days=n)); past_day(d, (DAILY,), past(d), poles)
     except Late:
         print("[hycom] out of time: the rest comes in the next run")
     except Exception as e:
