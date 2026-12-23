@@ -23,7 +23,7 @@ from PIL import Image
 
 DODS, T0 = "https://tds.hycom.org/thredds/dodsC/", pd.Timestamp("2000-01-01")
 N, LIM, R, OUT = 2000, 3600.0, 6371.0, Path("hycom")
-DAYS, WEEKS, BUDGET = int(os.environ.get("DAYS", 30)), int(os.environ.get("WEEKS", 52)), float(os.environ.get("BUDGET", 25)) * 60
+DAYS, WEEKS, BUDGET = int(os.environ.get("DAYS", 61)), int(os.environ.get("WEEKS", 52)), float(os.environ.get("BUDGET", 25)) * 60
 START = time.time()
 #        name on the page, unit, lowest, highest, days kept (every how many), in the forecast too
 FIELDS = {
