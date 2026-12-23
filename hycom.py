@@ -5,7 +5,7 @@ Every map is a picture of numbers that the page colours itself: a polar map of N
 0 = land, 1 = nothing here (no ice, or not so deep), 2 to 255 = lo to hi of the field in hycom.json.
 Drift and currents have two numbers: red = to the right, green = up, blue = 0 land, 1 nothing, 255 a value.
   hycom/<day>/<map>.webp      the last DAYS days, and the forecast (days after "now" in hycom.json)
-  hycom/<day>/S_<map>.webp    the same for Antarctica
+  hycom/<day>/S_<map>.webp    the same for Antarctica, and O_<map>.webp for the Sea of Okhotsk (a frame of its own, with north up)
   hycom/<day>/<map>_s.webp    a small one of the newest day, for the buttons
 Thickness, concentration, salinity and temperature are the values at 12:00 UTC. Drift, currents and sea level are the mean of
 00, 06, 12 and 18 UTC, so that the tides are out of it. Opening is worked out from that drift (its divergence).
@@ -34,7 +34,12 @@ FIELDS = {
     "t100": ("Temperature at 100 m", "°C", -2, 12, 5, False), "t300": ("Temperature at 300 m", "°C", -2, 10, 5, False),
     "t700": ("Temperature at 700 m", "°C", -1.5, 8, 5, False), "s100": ("Salinity at 100 m", "psu", 30, 36, 5, False),
     "S_thick": ("Ice thickness", "m", 0, 6, 2, True), "S_open": ("Ice opening and closing", "% a day", -20, 20, 2, True),
-    "S_drift": ("Ice drift", "km a day", -90, 90, 2, True), "S_conc": ("Ice concentration", "%", 0, 100, 2, True)}
+    "S_drift": ("Ice drift", "km a day", -90, 90, 2, True), "S_conc": ("Ice concentration", "%", 0, 100, 2, True),
+    "O_thick": ("Ice thickness", "m", 0, 6, 1, True), "O_conc": ("Ice concentration", "%", 0, 100, 1, True),
+    "O_drift": ("Ice drift", "km a day", -90, 90, 2, False)}              # no opening here: the grid of the model gives only stripes
+# the frames: pixels, half the width in km, the longitude that points down (up for Antarctica), the middle in km below the Pole, the edge of what is read, and the columns
+FRAMES = {"": (N, LIM, -45, 0, 46, None), "S_": (N, LIM, 0, 0, 46, None), "O_": (900, 1250.0, 148, -4170.0, 40, (120, 180))}
+zone_of = lambda k: k[:2] if k[:2] in FRAMES else ""
 YEAR, DAILY = ("thick", "conc"), "thick"                     # these also week by week for a year; and this one for every day of it
 
 
@@ -80,7 +85,7 @@ class Source:
         if not s.has(hour):
             raise KeyError(f"{var} has no {T0 + pd.Timedelta(hours=hour)}")
         i, rows = int(np.argmin(abs(s.t - hour))), pole.rows(s)
-        sel = dict(time=i, lat=rows)
+        sel = dict(time=i, lat=rows, lon=slice(pole.i0, pole.i1))
         if depth is not None:
             sel["depth"] = int(np.argmin(abs(s.ds.depth.values - depth)))
         for k in range(4):
@@ -93,13 +98,13 @@ class Source:
 
 
 class Pole:
-    """The polar map: 45 W at the bottom for the Arctic, 0 at the top for Antarctica."""
-    def __init__(s, north):
-        s.north, s.land, s.edge = north, None, 46.0
-        g = (np.arange(N) + .5) / N * 2 * LIM - LIM; X, Y = np.meshgrid(g, -g); r = np.hypot(X, Y)
-        s.lat = 90 - 2 * np.degrees(np.arctan(r / (2 * R))); s.a = np.arctan2(X, -Y if north else Y)
-        s.lon = (np.degrees(s.a) - (45 if north else 0)) % 360; s.out = s.lat < s.edge + .1
-        if not north:
+    """The polar map: 45 W at the bottom for the Arctic, 0 at the top for Antarctica, 148 E at the bottom and closer by for the Sea of Okhotsk."""
+    def __init__(s, zone):
+        s.n, s.lim, lon0, cy, s.edge, s.span = FRAMES[zone]; s.north, s.land = zone != "S_", None
+        g = (np.arange(s.n) + .5) / s.n * 2 * s.lim - s.lim; X, Y = np.meshgrid(g, -g + cy); r = np.hypot(X, Y)
+        s.lat = 90 - 2 * np.degrees(np.arctan(r / (2 * R))); s.a = np.arctan2(X, -Y if s.north else Y)
+        s.lon = (np.degrees(s.a) + lon0) % 360; s.out = s.lat < s.edge + .1
+        if not s.north:
             s.lat = -s.lat
         s.i = None
 
@@ -109,8 +114,11 @@ class Pole:
                 s.j0, s.j1 = int(np.searchsorted(src.lat, s.edge)), len(src.lat)
             else:
                 s.j0, s.j1 = 0, int(np.searchsorted(src.lat, -s.edge))
-            la = src.lat[s.j0:s.j1]; s.i = np.round((s.lon - src.lon[0]) / (src.lon[1] - src.lon[0])).astype(int) % len(src.lon)
-            j = np.round((s.lat - la[0]) / (la[1] - la[0])).astype(int); s.gone = s.out | (j < 0) | (j >= len(la)); s.j = np.clip(j, 0, len(la) - 1)
+            s.i0, s.i1 = 0, len(src.lon)
+            if s.span:                                       # a small piece of the world: read only that
+                lo = src.lon % 360; col = np.flatnonzero((lo >= s.span[0]) & (lo <= s.span[1])); s.i0, s.i1 = int(col[0]), int(col[-1]) + 1; s.j1 = int(np.searchsorted(src.lat, 68))
+            la = src.lat[s.j0:s.j1]; s.i = np.round((s.lon - src.lon[0]) / (src.lon[1] - src.lon[0])).astype(int) % len(src.lon) - s.i0
+            j = np.round((s.lat - la[0]) / (la[1] - la[0])).astype(int); s.gone = s.out | (j < 0) | (j >= len(la)) | (s.i < 0) | (s.i >= s.i1 - s.i0); s.j = np.clip(j, 0, len(la) - 1); s.i = np.clip(s.i, 0, s.i1 - s.i0 - 1)
         return slice(s.j0, s.j1)
 
     def put(s, x):
@@ -151,11 +159,11 @@ def make(day, keys, src, poles, again=False):
     if not want:
         return
     s = time.time(); four = [hour(day, h) for h in (0, 6, 12, 18)]; mid = hour(day)
-    for south in (False, True):
-        mine = [k for k in want if k.startswith("S_") == south]
+    for pre in FRAMES:
+        mine = [k for k in want if zone_of(k) == pre]
         if not mine:
             continue
-        pole, pre, ice = poles[south], "S_" if south else "", src["ice"]
+        pole, ice, south = poles[pre], src["ice"], pre == "S_"
         salt = None
         if pole.land is None:
             salt = ice.read("sss", mid, pole); pole.land = np.isnan(salt) & ~pole.gone
@@ -185,7 +193,7 @@ def make(day, keys, src, poles, again=False):
             if pre + "drift" in both:
                 save(pole, pre + "drift", day, u * 86.4, v * 86.4)
             if pre + "open" in both:
-                d = 2 * LIM * 1000 / N; u, v = smooth(u), smooth(v); save(pole, pre + "open", day, (np.gradient(u, d, axis=1) - np.gradient(v, d, axis=0)) * 86400 * 100)
+                d = 2 * pole.lim * 1000 / pole.n; u, v = smooth(u), smooth(v); save(pole, pre + "open", day, (np.gradient(u, d, axis=1) - np.gradient(v, d, axis=0)) * 86400 * 100)
     print(f"[hycom] {day}: {', '.join(want)} in {time.time() - s:.0f} s", flush=True)
 
 
@@ -199,7 +207,7 @@ def past_day(day, keys, src, poles, again=False):
 
 def main():
     OUT.mkdir(exist_ok=True); year = pd.Timestamp.utcnow().year
-    poles = {False: Pole(True), True: Pole(False)}; years = {}
+    poles = {z: Pole(z) for z in FRAMES}; years = {}
     def past(day):                                           # every year has its own dataset, and they are newer than the one with all years
         y = int(day[:4])
         return years.setdefault(y, {k: Source(f"ESPC-D-V02/{k}/{y}") for k in ("ice", "ssh", "t3z", "s3z")})
@@ -257,9 +265,9 @@ def main():
                 f.unlink()
     for f in (OUT / now).glob("*.webp"):
         if not f.stem.endswith("_s"):
-            m = N // 8; Image.fromarray(np.asarray(Image.open(f))[m:N - m:10, m:N - m:10]).save(f.with_name(f.stem + "_s.webp"), lossless=True)
+            im = np.asarray(Image.open(f)); w = len(im); m = w // 8 if w == N else 0; Image.fromarray(im[m:w - m:max(1, w // 200), m:w - m:max(1, w // 200)]).save(f.with_name(f.stem + "_s.webp"), lossless=True)
     have = lambda k: sorted(p.parent.name for p in OUT.glob(f"20*/{k}.webp"))
-    out = {"updated": pd.Timestamp.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "now": now, "run": max(run or now, now), "ahead": ahead, "redo": sorted(redo), "whole": whole, "n": N, "lim": LIM,
+    out = {"updated": pd.Timestamp.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "now": now, "run": max(run or now, now), "ahead": ahead, "redo": sorted(redo), "whole": whole, "n": N, "lim": LIM, "frames": {"O_": {"lim": FRAMES["O_"][1], "lon0": FRAMES["O_"][2], "cy": FRAMES["O_"][3]}},
            "fields": {k: {"name": f[0], "unit": f[1], "lo": f[2], "hi": f[3], "days": [d for d in have(k) if d >= first],
                           **({"year": [d for d in have(k) if d <= now and pd.Timestamp(d).toordinal() % 7 == 0]} if k in YEAR else {}), **({"daily": [d for d in have(k) if d <= now]} if k == DAILY else {})} for k, f in FIELDS.items() if have(k)}}
     (OUT / "hycom.json").write_text(json.dumps(out, indent=1))
