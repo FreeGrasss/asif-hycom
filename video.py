@@ -14,12 +14,12 @@ k = len(days) - 1
 while k > 0 and (dt.date.fromisoformat(days[k]) - dt.date.fromisoformat(days[k - 1])).days <= 3:
     k -= 1
 days = days[max(0, k):]
-COLOURS = ["#173a86", "#2f73c4", "#74b9e8", "#cdeef6", "#fff4b8", "#fdc85c", "#f67f33", "#da2b20", "#930a1f", "#4a0012"]
+COLOURS = ["#ffffff", "#faeefe", "#f3d8fd", "#edc4fc", "#e7b0fa", "#e09cf9", "#da88f8", "#d473f7", "#ce5ff5", "#c74bf4", "#c137f3", "#bb1bf5", "#ae05f9", "#9900fb", "#8700fc", "#7900fc", "#6800fc", "#5400fc", "#4000fc", "#2c00fa", "#0e00f1", "#01069b", "#03223a", "#073a4e", "#0c5069", "#156f89", "#23989b", "#32b4b4", "#46cfcf", "#5ce9e9", "#67f8f2", "#49f0c3", "#30dc93", "#1bad74", "#0c7d47", "#14751e", "#329000", "#6bcc00", "#b4e900", "#e7dc00", "#e58e00", "#e54100", "#cf0000", "#770000", "#190000"]
 SCALE = [0, .25, .5, .75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5]                                  # as on the page
 rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in COLOURS], float)
 ramp = lambda x: np.stack([np.interp(np.clip(x, 0, 1) * (len(rgb) - 1), range(len(rgb)), rgb[:, i]) for i in range(3)], -1)
 v = F["lo"] + (np.arange(256) - 2) * (F["hi"] - F["lo"]) / 253
-TO = .7                                                    # the standard look of the page: all the colours on 0 to 70% of the scale, and dark land
+TO = 1                                                     # the standard look of the page: the colours of the Navy's maps of 2018 to 2024 (gofs in hycom.js), and dark land
 LUT = ramp(np.interp(v, SCALE, np.linspace(0, 1, len(SCALE))) / TO).astype(np.uint8); LUT[0] = (44, 47, 52); LUT[1] = (16, 36, 56)
 W, TOP, LOW = 1080, 84, 86
 font = lambda n, bold=True: ImageFont.truetype(f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if bold else ''}.ttf", n)
