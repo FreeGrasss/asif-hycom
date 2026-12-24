@@ -5,10 +5,15 @@ Every map is a picture of numbers that the page colours itself: a polar map of N
 0 = land, 1 = nothing here (no ice, or not so deep), 2 to 255 = lo to hi of the field in hycom.json.
 Drift and currents have two numbers: red = to the right, green = up, blue = 0 land, 1 nothing, 255 a value.
   hycom/<day>/<map>.webp      the last DAYS days, and the forecast (days after "now" in hycom.json)
-  hycom/<day>/S_<map>.webp    the same for Antarctica, and O_<map>.webp for the Sea of Okhotsk (a frame of its own, with north up)
+  hycom/<day>/S_<map>.webp    the same for Antarctica
   hycom/<day>/<map>_s.webp    a small one of the newest day, for the buttons
 Thickness, concentration, salinity and temperature are the values at 12:00 UTC. Drift, currents and sea level are the mean of
 00, 06, 12 and 18 UTC, so that the tides are out of it. Opening is worked out from that drift (its divergence).
+
+Since 24 December 2026 the map of the Arctic reaches 1,800 km further at the top (and 900 km at the sides), so that the whole Sea of
+Okhotsk and Hokkaido are on it (Freegrass): 2500 instead of 2000 pixels, still 3.6 km each; the old map is rows 500 to 2500, columns 250 to 2250.
+Older days were enlarged (enlarge()), and the ice of the Sea of Okhotsk is laid into them afterwards from small reads (patch()).
+"short" in hycom.json: the days that still miss that part. "made": of every map the run of the model that it was made from.
 
 The folder is kept between runs (cache of the workflow), so a day is fetched once. The server can be very slow: the script
 stops after BUDGET minutes and goes on in the next run, the newest day and the forecast first.
@@ -22,7 +27,7 @@ import xarray as xr
 from PIL import Image
 
 DODS, T0 = "https://tds.hycom.org/thredds/dodsC/", pd.Timestamp("2000-01-01")
-N, LIM, R, OUT = 2000, 3600.0, 6371.0, Path("hycom")
+N, LIM, BIG, WIDE, UP, R, OUT = 2000, 3600.0, 2500, 4500.0, 900.0, 6371.0, Path("hycom")
 DAYS, WEEKS, BUDGET = int(os.environ.get("DAYS", 61)), int(os.environ.get("WEEKS", 52)), float(os.environ.get("BUDGET", 25)) * 60
 START = time.time()
 #        name on the page, unit, lowest, highest, days kept (every how many), in the forecast too
@@ -34,11 +39,10 @@ FIELDS = {
     "t100": ("Temperature at 100 m", "°C", -2, 12, 5, False), "t300": ("Temperature at 300 m", "°C", -2, 10, 5, False),
     "t700": ("Temperature at 700 m", "°C", -1.5, 8, 5, False), "s100": ("Salinity at 100 m", "psu", 30, 36, 5, False),
     "S_thick": ("Ice thickness", "m", 0, 6, 2, True), "S_open": ("Ice opening and closing", "% a day", -20, 20, 2, True),
-    "S_drift": ("Ice drift", "km a day", -90, 90, 2, True), "S_conc": ("Ice concentration", "%", 0, 100, 2, True),
-    "O_thick": ("Ice thickness", "m", 0, 6, 1, True), "O_conc": ("Ice concentration", "%", 0, 100, 1, True),
-    "O_drift": ("Ice drift", "km a day", -90, 90, 2, False)}              # no opening here: the grid of the model gives only stripes
-# the frames: pixels, half the width in km, the longitude that points down (up for Antarctica), the middle in km below the Pole, the edge of what is read, and the columns
-FRAMES = {"": (N, LIM, -45, 0, 46, None), "S_": (N, LIM, 0, 0, 46, None), "O_": (900, 1250.0, 148, -4170.0, 40, (120, 180))}
+    "S_drift": ("Ice drift", "km a day", -90, 90, 2, True), "S_conc": ("Ice concentration", "%", 0, 100, 2, True)}
+# the frames: pixels, half the width in km, the longitude that points down (up for Antarctica), the middle in km above the Pole on the picture, the edge of what is read, and the columns
+FRAMES = {"": (BIG, WIDE, -45, UP, 40, None), "S_": (N, LIM, 0, 0, 46, None)}
+NEAR = (BIG, WIDE, -45, UP, 40, (120, 180))                # the same picture, but only the columns of the Sea of Okhotsk are read: ten times less
 zone_of = lambda k: k[:2] if k[:2] in FRAMES else ""
 YEAR, DAILY = ("thick", "conc"), "thick"                     # these also week by week for a year; and this one for every day of it
 
@@ -101,9 +105,9 @@ class Source:
 
 
 class Pole:
-    """The polar map: 45 W at the bottom for the Arctic, 0 at the top for Antarctica, 148 E at the bottom and closer by for the Sea of Okhotsk."""
-    def __init__(s, zone):
-        s.n, s.lim, lon0, cy, s.edge, s.span = FRAMES[zone]; s.north, s.land = zone != "S_", None
+    """The polar map: 45 W at the bottom for the Arctic, 0 at the top for Antarctica."""
+    def __init__(s, zone, frame=None):
+        s.n, s.lim, lon0, cy, s.edge, s.span = frame or FRAMES[zone]; s.north, s.land = zone != "S_", None
         g = (np.arange(s.n) + .5) / s.n * 2 * s.lim - s.lim; X, Y = np.meshgrid(g, -g + cy); r = np.hypot(X, Y)
         s.lat = 90 - 2 * np.degrees(np.arctan(r / (2 * R))); s.a = np.arctan2(X, -Y if s.north else Y)
         s.lon = (np.degrees(s.a) + lon0) % 360; s.out = s.lat < s.edge + .1
@@ -156,9 +160,14 @@ def hour(day, h=12):
     return (pd.Timestamp(day) - T0) / pd.Timedelta(hours=1) + h
 
 
-def make(day, keys, src, poles, again=False):
-    """The maps of one day that are not there yet."""
-    want = [k for k in keys if again or not (OUT / day / f"{k}.webp").exists()]
+MADE, SHORT = {}, set()                                     # "day/map" -> the run it was made from ("day" when that day is over); and the maps without the Sea of Okhotsk
+def done(day, key, run):
+    MADE[f"{day}/{key}"] = run; SHORT.discard(f"{day}/{key}")
+
+
+def make(day, keys, src, poles, run="day"):
+    """The maps of one day that are not there yet, or that were made from another run. Every map that is ready counts, also when the time is up halfway (before 24 December 2026 a slow run began again at the first map every time)."""
+    want = [k for k in keys if not (OUT / day / f"{k}.webp").exists() or MADE.get(f"{day}/{k}", "day") != run]
     if not want:
         return
     s = time.time(); four = [hour(day, h) for h in (0, 6, 12, 18)]; mid = hour(day)
@@ -169,7 +178,10 @@ def make(day, keys, src, poles, again=False):
         pole, ice, south = poles[pre], src["ice"], pre == "S_"
         salt = None
         if pole.land is None:
-            salt = ice.read("sss", mid, pole); pole.land = np.isnan(salt) & ~pole.gone
+            if not south:
+                pole.land = arctic_land(ice, mid, pole)
+            else:
+                salt = ice.read("sss", mid, pole); pole.land = np.isnan(salt) & ~pole.gone
             if south:
                 pole.land |= pole.gone & ~pole.out              # the model stops at 80 S: ice shelf and land
         no = None
@@ -178,32 +190,80 @@ def make(day, keys, src, poles, again=False):
         for k in mine:
             check(); q = k[len(pre):]
             if q == "conc":
-                a = conc * 100; a[no] = np.nan; save(pole, k, day, a)
+                a = conc * 100; a[no] = np.nan; save(pole, k, day, a); done(day, k, run)
             elif q == "thick":
-                a = ice.read("sih", mid, pole); a[no] = np.nan; save(pole, k, day, a)
+                a = ice.read("sih", mid, pole); a[no] = np.nan; save(pole, k, day, a); done(day, k, run)
             elif q in ("sss", "sst"):
-                save(pole, k, day, salt if q == "sss" and salt is not None else ice.read(q, mid, pole))
+                save(pole, k, day, salt if q == "sss" and salt is not None else ice.read(q, mid, pole)); done(day, k, run)
             elif q == "ssh":
-                save(pole, k, day, np.mean([src["ssh"].read("surf_el", h, pole) for h in four], axis=0))
+                save(pole, k, day, np.mean([src["ssh"].read("surf_el", h, pole) for h in four], axis=0)); done(day, k, run)
             elif q == "current":
-                u, v = (np.mean([ice.read(n, h, pole) for h in four], axis=0) for n in ("ssu", "ssv")); u, v = pole.turn(u, v); save(pole, k, day, u * 100, v * 100)
+                u, v = (np.mean([ice.read(n, h, pole) for h in four], axis=0) for n in ("ssu", "ssv")); u, v = pole.turn(u, v); save(pole, k, day, u * 100, v * 100); done(day, k, run)
             elif q[0] in "ts" and q[1:].isdigit():
-                save(pole, k, day, src["t3z" if q[0] == "t" else "s3z"].read("water_temp" if q[0] == "t" else "salinity", mid, pole, depth=float(q[1:])))
+                save(pole, k, day, src["t3z" if q[0] == "t" else "s3z"].read("water_temp" if q[0] == "t" else "salinity", mid, pole, depth=float(q[1:]))); done(day, k, run)
         both = [k for k in mine if k[len(pre):] in ("drift", "open")]
         if both:
             u, v = (np.mean([ice.read(n, h, pole) for h in four], axis=0) for n in ("siu", "siv")); u, v = pole.turn(u, v)
             u[no] = np.nan; v[no] = np.nan
             if pre + "drift" in both:
-                save(pole, pre + "drift", day, u * 86.4, v * 86.4)
+                save(pole, pre + "drift", day, u * 86.4, v * 86.4); done(day, pre + "drift", run)
             if pre + "open" in both:
-                d = 2 * pole.lim * 1000 / pole.n; u, v = smooth(u), smooth(v); save(pole, pre + "open", day, (np.gradient(u, d, axis=1) - np.gradient(v, d, axis=0)) * 86400 * 100)
+                d = 2 * pole.lim * 1000 / pole.n; u, v = smooth(u), smooth(v); o = (np.gradient(u, d, axis=1) - np.gradient(v, d, axis=0)) * 86400 * 100
+                if not south:
+                    o[:500] = np.nan                         # not in the Sea of Okhotsk: so far south the grid of the model gives only stripes
+                save(pole, pre + "open", day, o); done(day, pre + "open", run)
     print(f"[hycom] {day}: {', '.join(want)} in {time.time() - s:.0f} s", flush=True)
 
 
-def past_day(day, keys, src, poles, again=False):
+def arctic_land(ice, mid, pole):
+    """The land of the model on the map of the Arctic: read once, then kept"""
+    f = OUT / "land.png"
+    if f.exists():
+        return np.asarray(Image.open(f)) > 0
+    land = np.isnan(ice.read("sss", mid, pole)) & ~pole.gone; Image.fromarray((land * 255).astype("u1")).save(f); return land
+
+
+def bigger(job):
+    f, land = job; im = np.asarray(Image.open(f).convert("RGB"))
+    if im.shape[0] != N:
+        return None
+    out = np.ones((BIG, BIG, 3), "u1"); out[land] = 0; out[500:2500, 250:2250] = im; tmp = f.with_suffix(".tmp"); Image.fromarray(out).save(tmp, "WEBP", lossless=True, method=2); tmp.replace(f); return f"{f.parent.name}/{f.stem}"
+
+
+def enlarge(ice, mid, pole):
+    """Once: every map of the Arctic of before the larger frame gets the new size, with the coast, and is noted in SHORT"""
+    files = [f for f in OUT.glob("20*/*.webp") if f.stem in FIELDS and not f.stem.startswith("S_")]; files = [f for f in files if Image.open(f).size[0] == N]
+    if not files:
+        return
+    from concurrent.futures import ProcessPoolExecutor
+    pole.land = arctic_land(ice, mid, pole)
+    with ProcessPoolExecutor() as pool:
+        got = [g for g in pool.map(bigger, [(f, pole.land) for f in files], chunksize=8) if g]
+    SHORT.update(g for g in got if not g.endswith("/open")); print(f"[hycom] {len(got)} maps have the larger frame now, {(time.time() - START) / 60:.0f} minutes", flush=True)
+
+
+def patch(day, keys, src, near, land):
+    """The ice of the Sea of Okhotsk in a map that was made before the larger frame"""
+    keys = [k for k in keys if f"{day}/{k}" in SHORT and (OUT / day / f"{k}.webp").exists()]
+    if not keys:
+        return
+    s, ice, mid = time.time(), src["ice"], hour(day); conc = ice.read("sic", mid, near); no = ~(conc > .15); new = np.zeros((BIG, BIG), bool); new[:500] = True; new &= ~near.gone & ~land
+    for k in keys:
+        if k == "drift":
+            u, v = (np.mean([ice.read(n, hour(day, h), near) for h in (0, 6, 12, 18)], axis=0) for n in ("siu", "siv")); u, v = near.turn(u, v); got = [u * 86.4, v * 86.4]
+        else:
+            got = [conc * 100 if k == "conc" else ice.read("sih", mid, near)]
+        lo, hi = FIELDS[k][2:4]; ok = new & ~no & np.isfinite(got[0]); f = OUT / day / f"{k}.webp"; im = np.asarray(Image.open(f).convert("RGB")).copy()
+        for c in range(3):
+            x = got[min(c, len(got) - 1)]; im[..., c][ok] = 255 if k == "drift" and c == 2 else np.clip(np.round((x[ok] - lo) / (hi - lo) * 253) + 2, 2, 255).astype("u1")
+        tmp = f.with_suffix(".tmp"); Image.fromarray(im).save(tmp, "WEBP", lossless=True, method=4); tmp.replace(f); SHORT.discard(f"{day}/{k}")
+    print(f"[hycom] {day}: the Sea of Okhotsk in {', '.join(keys)}, {time.time() - s:.0f} s", flush=True)
+
+
+def past_day(day, keys, src, poles):
     """A day of the past. The server misses a few (5 March 2026, for example): say so and go on with the next one."""
     try:
-        make(day, keys, src, poles, again=again)
+        make(day, keys, src, poles)
     except KeyError as e:
         print(f"[hycom] {day} is left out: {e}", flush=True)
 
@@ -217,7 +277,9 @@ def main():
     coming = {k: Source(f"FMRC_ESPC-D-V02_{k}/FMRC_ESPC-D-V02_{k}_best.ncd") for k in ("ice", "ssh", "t3z", "s3z")}
     old = json.loads((OUT / "hycom.json").read_text()) if (OUT / "hycom.json").exists() else {}
     now, ahead, run, date = old.get("now"), old.get("ahead", []), old.get("run"), lambda d: d.strftime("%Y-%m-%d")
-    plan, weeks, redo = {}, [], set(old.get("redo", [])); whole = old.get("whole")      # whole: the run of the model of which every forecast day is made; redo: past days that still have the maps of a forecast
+    plan, weeks, redo = {}, [], set(old.get("redo", [])); MADE.update(old.get("made", {})); SHORT.update(old.get("short", [])); whole = old.get("whole")      # whole: the newest run of the model that was seen; redo: past days that still have maps of a forecast
+    if "made" not in old:                                          # the first time: what is a forecast now was made from "whole", all the rest from the day itself
+        MADE.update({f"{p.parent.name}/{p.stem}": whole or "old" for p in OUT.glob("20*/*.webp") if not p.stem.endswith("_s") and (p.parent.name in ahead or p.parent.name in redo)})
     try:
         try:
             end = past(str(year))["ice"].last()
@@ -229,22 +291,36 @@ def main():
         now = date(newest); print(f"[hycom] the newest whole day is {now}")
         plan = {date(newest - pd.Timedelta(days=n)): [k for k, f in FIELDS.items() if n == 0 or (newest - pd.Timedelta(days=n)).toordinal() % f[4] == 0] for n in range(DAYS)}
         weeks = [date(newest - pd.Timedelta(days=n)) for n in range(DAYS, WEEKS * 7) if (newest - pd.Timedelta(days=n)).toordinal() % 7 == 0]
-        redo |= {d for d in ahead if d <= now}
-        make(now, plan[now], past(now), poles, again=now in redo); redo.discard(now)
+        ice = past(now)["ice"]; ice.has(hour(now)); enlarge(ice, hour(now), poles[""])
+        first_maps = lambda keys: [k for k in keys if k in ("thick", "conc")]      # these for every day first: when the server is slow, the rest comes in the next run
+        make(now, first_maps(plan[now]), past(now), poles)
         try:                                                 # the forecast: made again when the model has a new run
-            last = pd.Timestamp(T0 + pd.Timedelta(hours=coming["ice"].last())); got = []; run = date(last - pd.Timedelta(hours=192))      # a run looks 192 hours ahead
-            for n in range(1, 11):
-                d = newest + pd.Timedelta(days=n)
-                if last < d + pd.Timedelta(hours=18):
-                    break
-                make(date(d), [k for k, f in FIELDS.items() if f[5]], coming, poles, again=run != whole); got.append(date(d)); ahead = got + [x for x in ahead if x > got[-1]]
+            last = pd.Timestamp(T0 + pd.Timedelta(hours=coming["ice"].last())); got = []; run = date(last - pd.Timedelta(hours=192)); soon = [k for k, f in FIELDS.items() if f[5]]      # a run looks 192 hours ahead
+            for keys in (first_maps(soon), None):
+                if keys is None:
+                    make(now, plan[now], past(now), poles); keys = soon
+                for n in range(1, 11):
+                    d = newest + pd.Timedelta(days=n)
+                    if last < d + pd.Timedelta(hours=18):
+                        break
+                    make(date(d), keys, coming, poles, run=run)
+                    if date(d) not in got:
+                        got.append(date(d)); ahead = got + [x for x in ahead if x > got[-1]]
             ahead = got; whole = run
         except Late:
             raise
         except Exception as e:
             print(f"[hycom] no new forecast: {e!r}")
+        make(now, plan[now], past(now), poles)               # when there was no forecast
+        near, land = Pole("", NEAR), arctic_land(past(now)["ice"], hour(now), poles[""])
+        for keys in (("thick", "conc"), ("drift",)):         # the Sea of Okhotsk in the older days, the newest first
+            for d in list(plan)[1:]:
+                try:
+                    patch(d, keys, past(d), near, land)
+                except KeyError as e:
+                    print(f"[hycom] {d} stays without the Sea of Okhotsk: {e}", flush=True)
         for d in list(plan)[1:]:
-            past_day(d, plan[d], past(d), poles, again=d in redo); redo.discard(d)
+            past_day(d, plan[d], past(d), poles)
         for d in weeks:
             past_day(d, YEAR, past(d), poles)
         for n in range(DAYS, WEEKS * 7):                     # last, because nothing waits for it: every day of the year
@@ -253,6 +329,8 @@ def main():
         print("[hycom] out of time: the rest comes in the next run")
     except Exception as e:
         print(f"[hycom] stopped: {e!r}")
+    if any(Image.open(f).size[0] == N for f in OUT.glob("20*/thick.webp")):
+        raise SystemExit("[hycom] the maps don't have the larger frame yet: nothing is published, the site stays as it was")
     if not now or not (OUT / now).exists():
         raise SystemExit("[hycom] nothing to show yet")
     # what is no longer needed goes away; what is a forecast of the past becomes the real day when that is made
@@ -268,9 +346,9 @@ def main():
                 f.unlink()
     for f in (OUT / now).glob("*.webp"):
         if not f.stem.endswith("_s"):
-            im = np.asarray(Image.open(f)); w = len(im); m = w // 8 if w == N else 0; Image.fromarray(im[m:w - m:max(1, w // 200), m:w - m:max(1, w // 200)]).save(f.with_name(f.stem + "_s.webp"), lossless=True)
+            im = np.asarray(Image.open(f)); w = len(im); m = w // 8; Image.fromarray(im[750:2250:10, 500:2000:10] if w == BIG else im[m:w - m:max(1, w // 200), m:w - m:max(1, w // 200)]).save(f.with_name(f.stem + "_s.webp"), lossless=True)
     have = lambda k: sorted(p.parent.name for p in OUT.glob(f"20*/{k}.webp"))
-    out = {"updated": pd.Timestamp.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "now": now, "run": max(run or now, now), "ahead": ahead, "redo": sorted(redo), "whole": whole, "n": N, "lim": LIM, "frames": {"O_": {"lim": FRAMES["O_"][1], "lon0": FRAMES["O_"][2], "cy": FRAMES["O_"][3]}},
+    out = {"updated": pd.Timestamp.utcnow().strftime("%Y-%m-%d %H:%M UTC"), "now": now, "run": max(run or now, now), "ahead": ahead, "redo": sorted({q[:10] for q, v in MADE.items() if v != "day" and q[:10] <= now}), "whole": whole, "n": N, "lim": LIM, "frames": {z: {"n": f[0], "lim": f[1], "lon0": f[2], "cy": f[3]} for z, f in FRAMES.items()}, "short": sorted(q for q in SHORT if (OUT / f"{q}.webp").exists()), "made": {q: v for q, v in MADE.items() if v != "day" and (OUT / f"{q}.webp").exists()},
            "fields": {k: {"name": f[0], "unit": f[1], "lo": f[2], "hi": f[3], "days": [d for d in have(k) if d >= first],
                           **({"year": [d for d in have(k) if d <= now and pd.Timestamp(d).toordinal() % 7 == 0]} if k in YEAR else {}), **({"daily": [d for d in have(k) if d <= now]} if k == DAILY else {})} for k, f in FIELDS.items() if have(k)}}
     (OUT / "hycom.json").write_text(json.dumps(out, indent=1))
