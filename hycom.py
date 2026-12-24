@@ -91,7 +91,10 @@ class Source:
         for k in range(4):
             check()
             try:
-                return pole.put(s.ds[var].isel(**sel).values.astype("f4"))
+                t = time.time(); x = s.ds[var].isel(**sel).values.astype("f4")
+                if time.time() - t > 60:
+                    print(f"[hycom] slow: {var} {T0 + pd.Timedelta(hours=hour)} took {time.time() - t:.0f} s for {x.size / 1e6:.1f} million numbers", flush=True)
+                return pole.put(x)
             except Exception as e:
                 print(f"[hycom] {var}, attempt {k + 1}: {str(e)[:90]}", flush=True); time.sleep(15 * (k + 1))
         raise RuntimeError(f"{var} could not be read")
