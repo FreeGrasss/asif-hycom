@@ -18,7 +18,7 @@ Older days were enlarged (enlarge()), and the ice of the Sea of Okhotsk is laid 
 The folder is kept between runs (cache of the workflow), so a day is fetched once. The server can be very slow: the script
 stops after BUDGET minutes and goes on in the next run, the newest day and the forecast first.
 """
-import json, os, shutil, sys, time
+import json, os, shutil, sys, tempfile, time
 from pathlib import Path
 
 import numpy as np
@@ -95,13 +95,59 @@ class Source:
         for k in range(4):
             check()
             try:
-                t = time.time(); x = s.ds[var].isel(**sel).values.astype("f4")
+                t = time.time(); x = whole(s.ds[var], sel, var)
                 if time.time() - t > 60:
                     print(f"[hycom] slow: {var} {T0 + pd.Timedelta(hours=hour)} took {time.time() - t:.0f} s for {x.size / 1e6:.1f} million numbers", flush=True)
                 return pole.put(x)
             except Exception as e:
                 print(f"[hycom] {var}, attempt {k + 1}: {str(e)[:90]}", flush=True); time.sleep(15 * (k + 1))
         raise RuntimeError(f"{var} could not be read")
+
+
+# what can be true in the sea; anything else is not a number from the model but a broken answer
+REAL = {"sss": (0, 46), "sst": (-4, 42), "sic": (-.01, 1.01), "sih": (-.01, 60), "siu": (-6, 6), "siv": (-6, 6), "ssu": (-9, 9), "ssv": (-9, 9), "surf_el": (-9, 9), "water_temp": (-4, 42), "salinity": (0, 46)}
+
+
+class Broken(Exception):
+    pass
+
+
+def whole(field, sel, var):
+    """Read in blocks of rows, and check every one. On 24 December 2026 the server broke off in the middle of an answer: the library only wrote
+    "DAP DATADDS packet is apparently too short" and gave back rubbish as if nothing was wrong, and that was on the site (Freegrass saw it)."""
+    rows, out, n = sel["lat"], [], 260
+    for a in range(rows.start, rows.stop, n):
+        for k in range(4):
+            check(); sys.stderr.flush(); keep = os.dup(2)
+            with tempfile.TemporaryFile() as log:
+                os.dup2(log.fileno(), 2)
+                try:
+                    x = field.isel(**{**sel, "lat": slice(a, min(a + n, rows.stop))}).values.astype("f4"); err = None
+                except Exception as e:
+                    err = e
+                finally:
+                    os.dup2(keep, 2); os.close(keep)
+                log.seek(0); said = log.read().decode("utf8", "replace").strip()
+            if err is None and "ERR" not in said and "short" not in said:
+                q = x[np.isfinite(x)]; lo, hi = REAL[var]
+                if not q.size or (q.min() >= lo and q.max() <= hi):
+                    out.append(x); break
+                err = Broken(f"numbers from {q.min():.3g} to {q.max():.3g}")
+            print(f"[hycom] {var}, rows {a}: broken answer, attempt {k + 1}: {str(err or said)[:110]}", flush=True); time.sleep(8 * (k + 1))
+        else:
+            raise Broken(f"{var} did not come in whole")
+    return np.concatenate(out)
+
+
+def rubbish(f):
+    """True when a map jumps from pixel to pixel, as no sea does: made from a broken answer"""
+    im = np.asarray(Image.open(f).convert("RGB")).astype(int); n = len(im); top = 1500 if n == BIG else n // 2; q = im[top - 520:top + 520, n // 2 - 520:n // 2 + 520]
+    for c in range(2 if f.stem.removeprefix("S_") in ("drift", "current") else 1):
+        a = q[..., c]; ok = (a > 1) if q[..., 0].std() == q[..., 2].std() else (q[..., 2] == 255)
+        for d in (np.abs(np.diff(a, axis=0))[ok[1:] & ok[:-1]], np.abs(np.diff(a, axis=1))[ok[:, 1:] & ok[:, :-1]]):
+            if d.size > 5000 and d.mean() > 22:
+                return True
+    return False
 
 
 class Pole:
@@ -264,8 +310,28 @@ def past_day(day, keys, src, poles):
     """A day of the past. The server misses a few (5 March 2026, for example): say so and go on with the next one."""
     try:
         make(day, keys, src, poles)
-    except KeyError as e:
+    except (KeyError, Broken) as e:
         print(f"[hycom] {day} is left out: {e}", flush=True)
+
+
+def clean():
+    """Once for every map: rubbish goes away and is made again. "looked" remembers which ones are fine"""
+    f0 = OUT / "looked.json"; seen = json.loads(f0.read_text()) if f0.exists() else {}; out = {}
+    for f in list(OUT.glob("20*/*.webp")):
+        if not f.exists():
+            continue
+        k = f"{f.parent.name}/{f.stem}"; t = int(f.stat().st_mtime)
+        if f.stem.endswith("_s") or f.stem.removeprefix("S_") == "open":
+            continue
+        if seen.get(k) != t and rubbish(f):
+            print(f"[hycom] {k} is rubbish: away with it", flush=True); 
+            for g in {f.stem, f.stem.replace("drift", "open")}:  # the opening comes from the same drift
+                for h in (f"{g}.webp", f"{g}_s.webp"):
+                    (f.parent / h).unlink(missing_ok=True)
+                MADE.pop(f"{f.parent.name}/{g}", None); SHORT.discard(f"{f.parent.name}/{g}")
+            continue
+        out[k] = t
+    f0.write_text(json.dumps(out))
 
 
 def main():
@@ -277,7 +343,7 @@ def main():
     coming = {k: Source(f"FMRC_ESPC-D-V02_{k}/FMRC_ESPC-D-V02_{k}_best.ncd") for k in ("ice", "ssh", "t3z", "s3z")}
     old = json.loads((OUT / "hycom.json").read_text()) if (OUT / "hycom.json").exists() else {}
     now, ahead, run, date = old.get("now"), old.get("ahead", []), old.get("run"), lambda d: d.strftime("%Y-%m-%d")
-    plan, weeks, redo = {}, [], set(old.get("redo", [])); MADE.update(old.get("made", {})); SHORT.update(old.get("short", [])); whole = old.get("whole")      # whole: the newest run of the model that was seen; redo: past days that still have maps of a forecast
+    plan, weeks, redo = {}, [], set(old.get("redo", [])); MADE.update(old.get("made", {})); SHORT.update(old.get("short", [])); clean(); whole = old.get("whole")      # whole: the newest run of the model that was seen; redo: past days that still have maps of a forecast
     if "made" not in old:                                          # the first time: what is a forecast now was made from "whole", all the rest from the day itself
         MADE.update({f"{p.parent.name}/{p.stem}": whole or "old" for p in OUT.glob("20*/*.webp") if not p.stem.endswith("_s") and (p.parent.name in ahead or p.parent.name in redo)})
     try:
@@ -317,7 +383,7 @@ def main():
             for d in list(plan)[1:]:
                 try:
                     patch(d, keys, past(d), near, land)
-                except KeyError as e:
+                except (KeyError, Broken) as e:
                     print(f"[hycom] {d} stays without the Sea of Okhotsk: {e}", flush=True)
         for d in list(plan)[1:]:
             past_day(d, plan[d], past(d), poles)
@@ -333,6 +399,7 @@ def main():
         raise SystemExit("[hycom] the maps don't have the larger frame yet: nothing is published, the site stays as it was")
     if not now or not (OUT / now).exists():
         raise SystemExit("[hycom] nothing to show yet")
+    clean()
     # what is no longer needed goes away; what is a forecast of the past becomes the real day when that is made
     first = date(pd.Timestamp(now) - pd.Timedelta(days=DAYS - 1)); oldest = date(pd.Timestamp(now) - pd.Timedelta(days=WEEKS * 7))
     ahead = [d for d in ahead if d > now]
