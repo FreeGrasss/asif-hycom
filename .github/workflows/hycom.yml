@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["hycom.py", "seed.py", ".github/workflows/hycom.yml"]
+    paths: ["hycom.py", "seed.py", "under.py", "profilers.py", ".github/workflows/hycom.yml"]
 permissions:
   contents: read
   pages: write
@@ -16,7 +16,7 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   maps:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 105
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,12 @@ jobs:
         with: { path: site/hycom, key: "maps-${{ github.run_id }}-${{ github.run_attempt }}", restore-keys: "maps-" }
       - run: mkdir -p site/hycom && cd site && python ../seed.py
       - run: cd site && timeout 60m python ../hycom.py
-        env: { BUDGET: "45" }
+        env: { BUDGET: "${{ github.event_name == 'push' && '12' || '45' }}" }      # after a change here: not the whole round
+      # the page "Under the sea": the instruments of Woods Hole, and the water of the model from top to bottom. The branch under-seed holds months that were made by hand
+      - run: git fetch -q --depth 1 origin under-seed && git archive FETCH_HEAD | tar -x --skip-old-files -C site/hycom || true
+      - run: cd site && PYTHONPATH=.. timeout 12m python ../profilers.py || true
+      - run: cd site && PYTHONPATH=.. timeout 25m python ../under.py || true
+        env: { UNDER: "20" }
       - uses: actions/cache/save@v4
         with: { path: site/hycom, key: "maps-${{ github.run_id }}-${{ github.run_attempt }}" }
       - run: test -s site/hycom/hycom.json && du -sm site/hycom      # nothing to show: stop here, the site stays as it was
