@@ -1,6 +1,6 @@
 # asif-hycom
 
-The HYCOM maps for [ASIF Charts](https://freegrasss.github.io/asif-charts-demo/hycom.html), the companion site of the [Arctic Sea Ice Forum](https://forum.arctic-sea-ice.net/).
+The HYCOM maps for [ASIF Charts](https://asif-charts.github.io/hycom.html), the companion site of the [Arctic Sea Ice Forum](https://forum.arctic-sea-ice.net/).
 
 `hycom.py` reads the ice and ocean model of the US Navy (ESPC-D V02, HYCOM + CICE) from [HYCOM.org](https://www.hycom.org/), three times a day, and turns it into maps that the page colours itself. How that works is explained at the top of the script. The page and its code (`hycom.js`) are in the repository of the site.
 
