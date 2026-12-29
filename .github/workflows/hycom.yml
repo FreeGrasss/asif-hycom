@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q numpy pandas xarray netCDF4 pillow scipy copernicusmarine
+      - run: pip install -q numpy pandas xarray netCDF4 pillow scipy copernicusmarine pyshp
       - uses: actions/cache/restore@v4
         with: { path: site/hycom, key: "maps-${{ github.run_id }}-${{ github.run_attempt }}", restore-keys: "maps-" }
       - run: mkdir -p site/hycom && cd site && python ../seed.py
