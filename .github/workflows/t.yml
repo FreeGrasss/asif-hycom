@@ -10,5 +10,5 @@ jobs:
       COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q copernicusmarine pillow scipy netCDF4 xarray pandas matplotlib && mkdir -p out && (python tools/c.py 2>&1 | grep -v "Fetching\|Downloading" > out/log.txt || true)
+      - run: pip install -q copernicusmarine pillow scipy netCDF4 xarray pandas matplotlib pyshp && mkdir -p out && (timeout 45m python -u tools/c.py 2>&1 | grep -v "Fetching\|Downloading" > out/log.txt || true)
       - run: git config user.name test; git config user.email test@users.noreply.github.com; git checkout -q --orphan cmems-out; git rm -rqf --cached .; git add -f out; git commit -qm out; git push -qf origin cmems-out
