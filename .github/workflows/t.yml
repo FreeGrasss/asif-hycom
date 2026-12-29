@@ -1,0 +1,14 @@
+name: Copernicus test
+on: { push: { branches: [cmems-test] } }
+permissions: { contents: write }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+      COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q copernicusmarine pillow scipy netCDF4 xarray pandas matplotlib && mkdir -p out && (python tools/c.py 2>&1 | grep -v "Fetching\|Downloading" > out/log.txt || true)
+      - run: git config user.name test; git config user.email test@users.noreply.github.com; git checkout -q --orphan cmems-out; git rm -rqf --cached .; git add -f out; git commit -qm out; git push -qf origin cmems-out
