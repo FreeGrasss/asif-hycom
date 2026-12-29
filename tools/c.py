@@ -13,7 +13,7 @@ def turn(h,u,v,lo):
 R={}; K={}
 for h in "ns":
     x,y,la,lo=grid(h); ok0=(la>62) if h=="n" else (la<-55); i,j=near(S[h],la,lo); P=[]
-    for day in pd.date_range("2026-12-05","2026-12-27",freq="3D"):
+    for day in pd.date_range("2026-12-05","2026-12-27",freq="2D"):
         d=S[h].sel(time=day+pd.Timedelta(hours=12),method="nearest"); q={k:d[k].load().values for k in ("dX_mean","dY_mean","dXY_count","dX_stdd","dY_stdd") if k in d}; a={k:v[i,j].astype(float) for k,v in q.items()}
         good=ok0&np.isfinite(a["dX_mean"])
         if good.sum()<200: continue
@@ -26,7 +26,7 @@ for h in "ns":
         for nm,(t0,t1) in {"end":(e-pd.Timedelta(hours=24),e)}.items():
             try:
                 D=[t0.normalize(),t1.normalize()] if nm=="end" else [e.normalize()]; v=np.nanmean([hy(dd) for dd in D],0); M["hycom "+nm]=(v[...,0],v[...,1])
-            except Exception as ex: pass
+            except Exception as ex: print("HY",repr(ex)[:200],flush=True)
             if h=="n":
                 ii,jj=near(X,la,lo); us=[]; 
                 for t in pd.date_range(t0,t1,freq="2h",inclusive="left"): z=X[["vxsi","vysi"]].sel(time=t+pd.Timedelta(hours=1),method="nearest").load(); us.append((z.vxsi.values[ii,jj],z.vysi.values[ii,jj]))
