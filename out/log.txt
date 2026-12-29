@@ -1,0 +1,18 @@
+INFO - 2026-12-29T02:02:40Z - Selected dataset version: "202611"
+INFO - 2026-12-29T02:02:40Z - Selected dataset part: "default"
+INFO - 2026-12-29T02:02:42Z - Listing files on remote server...
+0it [00:00, ?it/s]1it [00:01,  1.05s/it]1it [00:01,  1.05s/it]
+INFO - 2026-12-29T02:02:43Z - Total size of the download: 24.45 GB.
+@ files 5.9 s [('20270103_hr-nersc-MODEL-nextsimf-ARC-b20261228-fv00.0.nc', 717), ('20270104_hr-nersc-MODEL-nextsimf-ARC-b20261228-fv00.0.nc', 718), ('20270105_hr-nersc-MODEL-nextsimf-ARC-b20261228-fv00.0.nc', 720)]
+INFO - 2026-12-29T02:02:46Z - Selected dataset version: "202611"
+INFO - 2026-12-29T02:02:46Z - Selected dataset part: "default"
+WARNING - 2026-12-29T02:02:46Z - The dataset cmems_mod_arc_phy_anfc_nextsim_hm, version '202611', part 'default' is currently being updated. Data after 2027-01-05T00:00:00.000Z may not be up to date.
+@ arco-geo-series (19104, 1247, 12000) None {'time': 1, 'latitude': 512, 'longitude': 2048} [np.str_('si_ridge_ratio'), np.str_('siage'), np.str_('sialb'), np.str_('siconc'), np.str_('siconc_my'), np.str_('siconc_young'), np.str_('simpconc'), np.str_('sisnthick'), np.str_('sithick'), np.str_('vxsi'), np.str_('vysi')]
+@ 1h thick 1.7 s (1247, 12000)
+@ 1h vx 0.7 s (1247, 12000)
+@ 6h vx 2.7 s (6, 1247, 12000)
+INFO - 2026-12-29T02:02:56Z - Selected dataset version: "202007"
+INFO - 2026-12-29T02:02:56Z - Selected dataset part: "default"
+@ (1880, 901, 3600) None
+@ sar 16.3 s (901, 3600)
+@ window 33.7 s ['2026-12-20T12:00:00.000000000', {np.str_('time_first'): '-9999.0', np.str_('time_last'): '-9999.0', np.str_('time_period_end'): '851083200.0', np.str_('time_period_start'): '850996800.0'}, {'long_name': 'time of earliest observed sample', 'regrid_method': 'bilinear'}]
