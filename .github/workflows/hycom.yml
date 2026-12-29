@@ -24,7 +24,13 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -q numpy pandas xarray netCDF4 pillow scipy copernicusmarine pyshp
       - uses: actions/cache/restore@v4
-        with: { path: site/hycom, key: "maps-${{ github.run_id }}-${{ github.run_attempt }}", restore-keys: "maps-" }
+        with:
+          path: site/hycom
+          key: "whole-${{ github.run_id }}-${{ github.run_attempt }}"
+          # maps-52408251944: the last whole one before the maps were lost on 29 December 2026
+          restore-keys: |
+            whole-
+            maps-52408251944-
       - run: mkdir -p site/hycom && cd site && python ../seed.py
       - run: cd site && timeout 60m python ../hycom.py
         env: { BUDGET: "${{ github.event_name == 'push' && '12' || '45' }}" }      # after a change here: not the whole round
@@ -37,7 +43,7 @@ jobs:
       - run: cd site && PYTHONPATH=.. timeout 12m python ../nextsim.py || true
         env: { COPERNICUSMARINE_SERVICE_USERNAME: "${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}", COPERNICUSMARINE_SERVICE_PASSWORD: "${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}" }
       - uses: actions/cache/save@v4
-        with: { path: site/hycom, key: "maps-${{ github.run_id }}-${{ github.run_attempt }}" }
+        with: { path: site/hycom, key: "whole-${{ github.run_id }}-${{ github.run_attempt }}" }
       - run: test -s site/hycom/hycom.json && du -sm site/hycom      # nothing to show: stop here, the site stays as it was
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

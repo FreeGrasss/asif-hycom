@@ -350,10 +350,14 @@ def main():
         try:
             end = past(str(year))["ice"].last()
         except RuntimeError:                                 # the first days of January
+            if pd.Timestamp.utcnow().dayofyear > 5:
+                raise                                        # the server is down, it is not a new year
             end = past(str(year - 1))["ice"].last()
         newest = pd.Timestamp(T0 + pd.Timedelta(hours=end)).normalize()
         if end < hour(newest, 18):
             newest -= pd.Timedelta(days=1)                   # the last day is not complete yet
+        if old.get("now") and date(newest) < old["now"]:       # 29 December 2026: the server was down, the script took last year for the newest, and threw a year of maps away
+            raise RuntimeError(f"the server says {date(newest)}, but we already have {old['now']}")
         now = date(newest); print(f"[hycom] the newest whole day is {now}")
         plan = {date(newest - pd.Timedelta(days=n)): [k for k, f in FIELDS.items() if n == 0 or (newest - pd.Timedelta(days=n)).toordinal() % f[4] == 0] for n in range(DAYS)}
         weeks = [date(newest - pd.Timedelta(days=n)) for n in range(DAYS, WEEKS * 7) if (newest - pd.Timedelta(days=n)).toordinal() % 7 == 0]
