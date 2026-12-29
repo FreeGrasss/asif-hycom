@@ -1,12 +1,13 @@
-import copernicusmarine as cm, subprocess, sys, zipfile, glob, os, numpy as np, struct
-subprocess.run([sys.executable,"-m","pip","install","-q","pyshp","pyproj"])
-import shapefile
-P={}
-for i in ("cmems_sat-si_arc_berg-point_nrt_ew_d","cmems_sat-si_arc_berg-point_nrt_iw_d","cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr"):
-    f=sorted(q.filename for q in cm.get(dataset_id=i,filter="*2026/12/*",dry_run=True).files)[-1]; r=cm.get(dataset_id=i,filter="*"+f,output_directory="/tmp/b",disable_progress_bar=True); z=zipfile.ZipFile(r.files[0].file_path); D="/tmp/b/"+i; z.extractall(D); print("##",i,f,[ (n,z.getinfo(n).file_size) for n in z.namelist()])
-    for s in glob.glob(D+"/**/*.shp",recursive=True):
-        R=shapefile.Reader(s); print(os.path.basename(s),R.shapeTypeName,len(R),[c[:4] for c in R.fields]); print(open(s[:-4]+".prj").read()[:300] if os.path.exists(s[:-4]+".prj") else "no prj"); print([list(R.record(k)) for k in range(min(3,len(R)))], R.shape(0).points[:2])
-        if R.shapeTypeName.startswith("POINT") :
-            xy=np.array([q.points[0] for q in R.iterShapes()]); rec=np.array([list(map(str,q)) for q in R.iterRecords()]); np.savez_compressed("out/"+i[-24:].replace("/","")+".npz",xy=xy,rec=rec,names=[c[0] for c in R.fields[1:]])
-d=cm.open_dataset(dataset_id="DMI-ARC-SEAICE_BERG_MOSAIC-L4-NRT-OBS"); z=d.sel(time="2026-12-28",method="nearest"); v=z.ibc.load().values; print("mosaic",z.time.values,np.isfinite(v).sum(),np.nanmax(v),np.nanpercentile(v,[50,90,99]))
-np.savez_compressed("out/ibc.npz",v=v,lat=d.latitude.values,lon=d.longitude.values)
+import copernicusmarine as cm, numpy as np, time
+def T(n,f):
+    t=time.time()
+    try: r=f(); print(n,round(time.time()-t,1),"s",getattr(r,"shape",""),flush=True)
+    except Exception as e: print(n,"FAIL",repr(e)[:200],flush=True)
+for sv in ("arco-geo-series","arco-time-series"):
+    X=cm.open_dataset(dataset_id="cmems_mod_arc_phy_anfc_nextsim_hm",service=sv); print(sv,X.vxsi.encoding.get("chunks"),X.vxsi.encoding.get("preferred_chunks"),flush=True)
+    T("1 hour full",lambda: X.vxsi.sel(time="2026-12-20T03:00",method="nearest").load())
+    T("1 hour north of 62",lambda: X.vysi.sel(time="2026-12-20T05:00",method="nearest").sel(latitude=slice(62,90)).load())
+    if sv=="arco-geo-series": T("6 hours",lambda: X.vxsi.sel(time=slice("2026-12-21T00:00","2026-12-21T05:59")).load())
+for i in ("cmems_sat-si_glo_drift_nrt_north_d","cmems_mod_glo_phy_anfc_0.083deg_P1D-m"):
+    d=cm.open_dataset(dataset_id=i,service="arco-geo-series"); v="dX_mean" if "drift" in i else "usi"; print(i,d[v].encoding.get("chunks")); T(i,lambda: d[v].sel(time="2026-12-20",method="nearest").load())
+d=cm.open_dataset(dataset_id="cmems_sat-si_glo_drift_nrt_north_d"); q=d.sel(time="2026-12-20T12:00",method="nearest"); print(q.time.values,q.time_period_start.values,q.time_period_end.values,np.nanmedian(q.time_first.load().values),np.nanmedian(q.time_last.load().values),q.status_flag.values,q.qos_stddev_dX.values,q.time_first.attrs)
