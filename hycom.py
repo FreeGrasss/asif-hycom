@@ -349,8 +349,8 @@ def main():
     try:
         try:
             end = past(str(year))["ice"].last()
-        except RuntimeError:                                 # the first days of January
-            if pd.Timestamp.utcnow().dayofyear > 5:
+        except (RuntimeError, IndexError):                   # the first weeks of January: the dataset of the new year is not there yet, or still empty (is the server down, then the rule below keeps us from going back in time)
+            if pd.Timestamp.utcnow().dayofyear > 45:
                 raise                                        # the server is down, it is not a new year
             end = past(str(year - 1))["ice"].last()
         newest = pd.Timestamp(T0 + pd.Timedelta(hours=end)).normalize()
