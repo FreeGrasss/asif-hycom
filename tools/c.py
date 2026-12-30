@@ -1,19 +1,15 @@
-import copernicusmarine as cm, numpy as np, pandas as pd, time
-seen=set()
-for word in ("drift","siu","displacement"):
-    try:
-        for p in cm.describe(contains=[word],disable_progress_bar=True).products:
-            if "SEAICE" not in p.product_id.upper() or p.product_id in seen: continue
-            seen.add(p.product_id)
-            for d in p.datasets:
-                for v in d.versions[:1]:
-                    for q in v.parts[:1]:
-                        for s in q.services:
-                            if s.service_name not in ("arco-geo-series","arco-time-series"): continue
-                            tt=[(c.coordinate_id,c.minimum_value,c.maximum_value,c.step) for z in s.variables[:1] for c in z.coordinates]
-                            f=lambda c: (str(pd.Timestamp(c[1],unit="ms"))[:16],str(pd.Timestamp(c[2],unit="ms"))[:16]) if c[0]=="time" and c[1] else c[1:]
-                            print(p.product_id,"|",d.dataset_id,"|",s.service_name,"|",[z.short_name for z in s.variables][:12],"|",{c[0]:f(c) for c in tt},flush=True)
-    except Exception as e: print("describe",word,repr(e)[:300],flush=True)
-D=cm.open_dataset(dataset_id="cmems_sat-si_glo_drift_nrt_north_d",service="arco-geo-series"); print(D); print(D.time.values[[0,-1]],len(D.time))
-B=D.sel(longitude=slice(-25,25),latitude=slice(76,84)); print(B.sizes); t0=time.time(); z=B[["dX_mean","dY_mean"]].isel(time=slice(-40,None)).load(); print("40 days",time.time()-t0,"s",np.isfinite(z.dX_mean.values).mean((1,2)).round(2))
-for v in D.data_vars: print("@",v,dict(D[v].attrs))
+import copernicusmarine as cm, numpy as np, pandas as pd, time, os
+T0=time.time()
+def box(ds,t0,t1):
+    D=cm.open_dataset(dataset_id=ds,service="arco-time-series"); V=[v for v in ("dX_mean","dY_mean","dXY_count","dX_std") if v in D]
+    B=D[V].sel(longitude=slice(-30,30),latitude=slice(77,84),time=slice(t0,t1)); return B.isel(longitude=slice(0,None,5))
+jobs=[(str(y),"cmems_obs-si_glo_phy-drift-north_my_l4_P1D-m",f"{y}-01-01",f"{y}-12-31") for y in range(2014,2027)]+[("nrt","cmems_sat-si_glo_drift_nrt_north_d","2026-09-01","2026-12-31")]
+for n,ds,a,b in jobs:
+    for go in range(3):
+        try:
+            z=box(ds,a,b).load(); break
+        except Exception as e: print(n,"again",repr(e)[:200],flush=True); time.sleep(20)
+    q=lambda v,k: np.where(np.isfinite(v),np.round(v*k),-32768).clip(-32768,32767).astype(np.int16)
+    np.savez_compressed(f"out/sar_{n}.npz",dx=q(z.dX_mean.values,20),dy=q(z.dY_mean.values,20),n=np.nan_to_num(z.dXY_count.values).clip(0,255).astype(np.uint8) if "dXY_count" in z else 0,lat=z.latitude.values,lon=z.longitude.values,time=z.time.values.astype("datetime64[h]").astype(np.int64))
+    print(n,dict(z.sizes),str(z.time.values[0])[:16],str(z.time.values[-1])[:16],"filled %.2f"%np.isfinite(z.dX_mean.values).mean(),round(os.path.getsize(f"out/sar_{n}.npz")/1e6,1),"MB",round(time.time()-T0),"s",flush=True)
+D=cm.open_dataset(dataset_id="cmems_obs-si_glo_phy-drift-north_my_l4_P1D-m",service="arco-time-series"); print(dict(D.attrs)); print("@ time",dict(D.time.attrs)); [print("@",v,dict(D[v].attrs)) for v in D.data_vars]
