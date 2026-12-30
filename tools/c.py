@@ -1,15 +1,19 @@
-# second look: the height of every month (the monthly files have only the difference from the mean, so the mean itself comes from one day), and the same place every year
-import copernicusmarine as cm, numpy as np, pandas as pd, time, traceback
-T0=time.time(); B=dict(latitude=slice(62.5,75.5),longitude=slice(-14,22))
-def say(*a): print(*a,round(time.time()-T0),"s",flush=True)
-def pack(n,d,v,scale):
-    d=d.sel(**B)[v].load(); a={k:np.where(np.isfinite(d[k].values),np.round(d[k].values*scale),-32768).astype(np.int16) for k in v}
-    np.savez_compressed(f"out/{n}.npz",t=np.atleast_1d(d.time.values).astype("datetime64[h]").astype(str),la=d.latitude.values,lo=d.longitude.values,**a); say("SAVED",n,a[v[0]].shape); return d
-M="cmems_obs-sl_glo_phy-ssh_my_allsat-l4-duacs-0.125deg_P1"
-try:
-    d=cm.open_dataset(dataset_id=M+"M-m"); say(list(d.data_vars),str(d.time.values[0])[:10],str(d.time.values[-1])[:10],d.sizes); pack("months",d,["sla"],10000)
-except Exception as e: say("months",traceback.format_exc()[-600:])
-try:
-    d=cm.open_dataset(dataset_id=M+"D",service="arco-geo-series"); say(str(d.time.values[0])[:10],str(d.time.values[-1])[:10]); pack("mean",d.sel(time=slice("2010-07-01","2010-07-02")),["adt","sla"],10000)
-    pack("first",d.sel(time=slice("1993-01-01","1993-01-12")),["adt","ugos","vgos"],1000)
-except Exception as e: say("day",traceback.format_exc()[-600:])
+import copernicusmarine as cm, numpy as np, pandas as pd, time
+seen=set()
+for word in ("drift","siu","displacement"):
+    try:
+        for p in cm.describe(contains=[word],disable_progress_bar=True).products:
+            if "SEAICE" not in p.product_id.upper() or p.product_id in seen: continue
+            seen.add(p.product_id)
+            for d in p.datasets:
+                for v in d.versions[:1]:
+                    for q in v.parts[:1]:
+                        for s in q.services:
+                            if s.service_name not in ("arco-geo-series","arco-time-series"): continue
+                            tt=[(c.coordinate_id,c.minimum_value,c.maximum_value,c.step) for z in s.variables[:1] for c in z.coordinates]
+                            f=lambda c: (str(pd.Timestamp(c[1],unit="ms"))[:16],str(pd.Timestamp(c[2],unit="ms"))[:16]) if c[0]=="time" and c[1] else c[1:]
+                            print(p.product_id,"|",d.dataset_id,"|",s.service_name,"|",[z.short_name for z in s.variables][:12],"|",{c[0]:f(c) for c in tt},flush=True)
+    except Exception as e: print("describe",word,repr(e)[:300],flush=True)
+D=cm.open_dataset(dataset_id="cmems_sat-si_glo_drift_nrt_north_d",service="arco-geo-series"); print(D); print(D.time.values[[0,-1]],len(D.time))
+B=D.sel(longitude=slice(-25,25),latitude=slice(76,84)); print(B.sizes); t0=time.time(); z=B[["dX_mean","dY_mean"]].isel(time=slice(-40,None)).load(); print("40 days",time.time()-t0,"s",np.isfinite(z.dX_mean.values).mean((1,2)).round(2))
+for v in D.data_vars: print("@",v,dict(D[v].attrs))
