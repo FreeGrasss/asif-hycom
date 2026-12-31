@@ -1,0 +1,94 @@
+['ARCTIC_ANALYSISFORECAST_BGC_002_004', 'ARCTIC_MULTIYEAR_BGC_002_005', 'BALTICSEA_ANALYSISFORECAST_BGC_003_007', 'BALTICSEA_MULTIYEAR_BGC_003_012', 'BLKSEA_ANALYSISFORECAST_BGC_007_010', 'BLKSEA_MULTIYEAR_BGC_007_005', 'GLOBAL_ANALYSISFORECAST_BGC_001_028', 'GLOBAL_MULTIYEAR_BGC_001_029', 'GLOBAL_MULTIYEAR_BGC_001_033', 'IBI_ANALYSISFORECAST_BGC_005_004', 'IBI_MULTIYEAR_BGC_005_003', 'INSITU_ARC_PHYBGCWAV_DISCRETE_MYNRT_013_031', 'INSITU_BAL_PHYBGCWAV_DISCRETE_MYNRT_013_032', 'INSITU_BLK_PHYBGCWAV_DISCRETE_MYNRT_013_034', 'INSITU_GLO_BGC_DISCRETE_MY_013_046', 'INSITU_GLO_PHYBGCWAV_DISCRETE_MYNRT_013_030', 'INSITU_IBI_PHYBGCWAV_DISCRETE_MYNRT_013_033', 'INSITU_MED_PHYBGCWAV_DISCRETE_MYNRT_013_035', 'INSITU_NWS_PHYBGCWAV_DISCRETE_MYNRT_013_036', 'MEDSEA_ANALYSISFORECAST_BGC_006_014', 'MEDSEA_MULTIYEAR_BGC_006_008', 'MULTIOBS_GLO_BGC_3D_MY_015_010', 'MULTIOBS_GLO_BGC_CARBON_SURFACE_MYNRT_015_008', 'MULTIOBS_GLO_BGC_NUTRIENTS_CARBON_PROFILES_MYNRT_015_009', 'NWSHELF_ANALYSISFORECAST_BGC_004_002', 'NWSHELF_MULTIYEAR_BGC_004_011', 'OCEANCOLOUR_ARC_BGC_L3_MY_009_123', 'OCEANCOLOUR_ATL_BGC_L4_MY_009_118', 'OCEANCOLOUR_ATL_BGC_L4_NRT_009_116', 'OCEANCOLOUR_BAL_BGC_L3_MY_009_133', 'OCEANCOLOUR_BAL_BGC_L4_MY_009_134', 'OCEANCOLOUR_BLK_BGC_L3_MY_009_153', 'OCEANCOLOUR_BLK_BGC_L3_NRT_009_151', 'OCEANCOLOUR_BLK_BGC_L4_MY_009_154', 'OCEANCOLOUR_BLK_BGC_L4_NRT_009_152', 'OCEANCOLOUR_GLO_BGC_L3_MY_009_103', 'OCEANCOLOUR_GLO_BGC_L3_NRT_009_101', 'OCEANCOLOUR_GLO_BGC_L4_MY_009_104', 'OCEANCOLOUR_GLO_BGC_L4_NRT_009_102', 'OCEANCOLOUR_MED_BGC_L3_MY_009_143', 'OCEANCOLOUR_MED_BGC_L3_NRT_009_141', 'OCEANCOLOUR_MED_BGC_L4_MY_009_144', 'OCEANCOLOUR_MED_BGC_L4_NRT_009_142', 'OMI_CLIMATE_SL_MEDSEA_area_averaged_anomalies', 'OMI_HEALTH_CHL_ATLANTIC_OCEANCOLOUR_eutrophication', 'OMI_HEALTH_CHL_BALTIC_trend', 'OMI_HEALTH_CHL_BLKSEA_trend', 'OMI_HEALTH_CHL_GLOBAL_trend', 'OMI_HEALTH_CHL_MEDSEA_trend', 'OMI_HEALTH_HYDROGENION_ATLANTIC_area_averaged_mean', 'OMI_HEALTH_HYDROGENION_GLOBAL_area_averaged_mean', 'OMI_HEALTH_HYDROGENION_MEDSEA_area_averaged_mean', 'OMI_HEALTH_HYDROGENION_NORTHERN_area_averaged_mean', 'OMI_HEALTH_PH_ATLANTIC_carbon_ph_area_averaged_mean', 'OMI_HEALTH_PH_GLOBAL_carbon_ph_area_averaged_mean', 'OMI_HEALTH_PH_GLOBAL_carbon_ph_trend', 'OMI_HEALTH_PH_MEDSEA_carbon_ph_area_averaged_mean', 'OMI_HEALTH_PH_NORTHERN_carbon_ph_area_averaged_mean', 'OMI_HEALTH_SPCO2_GLOBAL_carbon_co2_flux_integrated']
+@ Surface ocean carbon fields | This product corresponds to a L4 time series of monthly global reconstructed surface ocean pCO2, air-sea fluxes of CO2, pH, total alkalinity, dissolved inorganic carbon, saturation state with respect to calcite and aragonite, and associated uncertainties on a 0.25° x 0.25° regular grid. The product is obtained from an ensemble-based forward feed neural network approach mapping situ data for surface ocean fugacity (SOCAT data base, Bakker et al.  2016, https://www.socat.info/) and sea surface salinity, temperature, sea surface height, chlorophyll a, mixed layer depth and atmospheric CO2 mole fraction. Sea-air flux fields are computed from the air-sea gradient of pCO2 and the dependence on wind speed of Wanninkhof (2014). Surface ocean pH on total scale, dissolved inorganic carbon, and saturation states are then computed from surface ocean pCO2 and reconstructed surface ocean alkalinity using the CO2sys speciation software.
+
+**References:**
+
+* Chau, T. T. T., Gehlen, M., and Chevallier, F.: A seamless ensemble-based reconstruction of surface ocean pCO2 and air–sea CO2 fluxes over the global coastal and open oceans, Biogeosciences, 19, 1087–1109, https://doi.org/10.5194/bg-19-1087-2022, 2022.
+* Chau, T.-T.-T., Chevallier, F., & Gehlen, M. (2024). Global analysis of surface ocean CO2 fugacity and air-sea fluxes with low latency. Geophysical Research Letters, 51, e2023GL106670. https://doi.org/10.1029/2023GL106670
+* Chau, T.-T.-T., Gehlen, M., Metzl, N., and Chevallier, F.: CMEMS-LSCE: a global, 0.25°, monthly reconstruction of the surface ocean carbonate system, Earth Syst. Sci. Data, 16, 121–160, https://doi.org/10.5194/essd-16-121-2024, 2024.
+
+- cmems_obs-mob_glo_bgc-car_my_irr-i Surface ocean carbon fields
+    ['fgco2', 'fgco2_uncertainty', 'spco2', 'spco2_uncertainty', 'tco2', 'tco2_uncertainty']
+- cmems_obs-mob_glo_bgc-car_nrt_irr-i Surface ocean carbon fields
+    ['fgco2', 'fgco2_uncertainty', 'spco2', 'spco2_uncertainty', 'tco2', 'tco2_uncertainty']
+INFO - 2026-12-31T03:34:12Z - Selected dataset version: "202603"
+INFO - 2026-12-31T03:34:12Z - Selected dataset part: "default"
+
+## cmems_obs-mob_glo_bgc-car_my_irr-i {'time': 480, 'latitude': 720, 'longitude': 1440} 1985-01-01 2024-12-01 [np.str_('fgco2'), np.str_('fgco2_uncertainty'), np.str_('omega_ar'), np.str_('omega_ar_uncertainty'), np.str_('omega_ca'), np.str_('omega_ca_uncertainty'), np.str_('ph'), np.str_('ph_uncertainty'), np.str_('spco2'), np.str_('spco2_uncertainty'), np.str_('talk'), np.str_('talk_uncertainty'), np.str_('tco2'), np.str_('tco2_uncertainty')]
+  @ fgco2 {'long_name': 'Surface downward flux of total CO2', 'standard_name': 'surface_downward_mass_flux_of_carbon_dioxide_expressed_as_carbon', 'units': 'molC m-2 yr-1'}
+  @ fgco2_uncertainty {'long_name': 'Uncertainties (standard deviation) of surface downward flux of total CO2', 'standard_name': 'uncertainty_surface_downward_mass_flux_of_carbon_dioxide_expressed_as_carbon', 'units': 'molC m-2 yr-1'}
+  @ omega_ar {'long_name': 'Saturation state for surface seawater with respect to aragonite', 'standard_name': 'aragonite_saturation_state_in_sea_water', 'units': '-'}
+  @ omega_ar_uncertainty {'long_name': 'Uncertainty (standard deviation) of saturation state for surface seawater with respect to aragonite', 'standard_name': 'uncertainty_aragonite_saturation_state_in_sea_wate', 'units': '-'}
+  @ omega_ca {'long_name': 'Saturation state for surface seawater with respect to calcite', 'standard_name': 'calcite_saturation_state_in_sea_water', 'units': '-'}
+  @ omega_ca_uncertainty {'long_name': 'Uncertainty (standard deviation) of saturation state for surface seawater with respect to calcite', 'standard_name': 'uncertainty_calcite_saturation_state_in_sea_water', 'units': '-'}
+  @ ph {'long_name': 'pH on total scale', 'standard_name': 'sea_water_ph_reported_on_total_scale', 'units': '1'}
+  @ ph_uncertainty {'long_name': 'Uncertainties (standard deviation) of pH on total scale', 'standard_name': 'uncertainty_sea_water_ph_reported_on_total_scale', 'units': '1'}
+  @ spco2 {'long_name': 'Surface aqueous partial pressure of CO2', 'standard_name': 'surface_partial_pressure_of_carbon_dioxide_in_sea_water', 'units': 'micro atm'}
+  @ spco2_uncertainty {'long_name': 'Uncertainties (standard deviation) of surface aqueous partial pressure of CO2', 'standard_name': 'uncertainty_surface_partial_pressure_of_carbon_dioxide_in_sea_water', 'units': 'micro atm'}
+  @ talk {'long_name': 'Total alkalinity in surface seawater', 'standard_name': 'total_alkalinity_in_sea_water', 'units': 'micro mol kg-1'}
+  @ talk_uncertainty {'long_name': 'Uncertainty (standard deviation) of total alkalinity in surface seawater', 'standard_name': 'uncertainty_total_alkalinity_in_sea_water', 'units': 'micro mol kg-1'}
+  @ tco2 {'long_name': 'Surface ocean dissolved inorganic carbon', 'standard_name': 'dissolved_inorganic_carbon_in_sea_water', 'units': 'micro mol kg-1'}
+  @ tco2_uncertainty {'long_name': 'Uncertainty (standard deviation) of surface ocean dissolved inorganic carbon', 'standard_name': 'uncertainty_dissolved_inorganic_carbon_in_sea_water', 'units': 'micro mol kg-1'}
+/home/runner/work/asif-hycom/asif-hycom/tools/c.py:32: RuntimeWarning: Mean of empty slice
+  with np.errstate(all="ignore"): a=np.nanmean(z[v].values.astype(np.float64),0)
+1985 12 [0.4393, 3.1336, 8.1114] 54 s
+1986 12 [0.4542, 3.1391, 8.1107] 64 s
+1987 12 [0.4061, 3.1398, 8.1075] 74 s
+1988 12 [0.4583, 3.104, 8.1055] 84 s
+1989 12 [0.4752, 3.104, 8.1046] 93 s
+1990 12 [0.4817, 3.1209, 8.1033] 103 s
+1991 12 [0.4836, 3.0851, 8.1027] 112 s
+1992 12 [0.4306, 3.0844, 8.1008] 122 s
+1993 12 [0.4825, 3.084, 8.0999] 133 s
+1994 12 [0.4525, 3.0815, 8.0981] 142 s
+1995 12 [0.5132, 3.066, 8.0954] 152 s
+1996 12 [0.4367, 3.0527, 8.0945] 161 s
+1997 12 [0.5301, 3.093, 8.0944] 171 s
+1998 12 [0.4183, 3.0336, 8.0891] 181 s
+1999 12 [0.4368, 3.0186, 8.088] 190 s
+2000 12 [0.4285, 3.0203, 8.0866] 200 s
+2001 12 [0.4256, 3.0212, 8.0849] 211 s
+2002 12 [0.5166, 3.025, 8.0848] 220 s
+2003 12 [0.4702, 3.0117, 8.0821] 230 s
+2004 12 [0.5287, 3.0099, 8.0813] 239 s
+2005 12 [0.552, 2.9853, 8.0784] 249 s
+2006 12 [0.5607, 2.993, 8.0778] 259 s
+2007 12 [0.4646, 2.9447, 8.0739] 268 s
+2008 12 [0.5281, 2.9557, 8.0727] 277 s
+2009 12 [0.6743, 2.9799, 8.0735] 288 s
+2010 12 [0.551, 2.9346, 8.0698] 297 s
+2011 12 [0.463, 2.9193, 8.0675] 307 s
+2012 12 [0.6109, 2.9319, 8.067] 316 s
+2013 12 [0.608, 2.9188, 8.0648] 325 s
+2014 12 [0.628, 2.9181, 8.0637] 335 s
+2015 12 [0.7219, 2.9372, 8.0626] 345 s
+2016 12 [0.6754, 2.899, 8.0584] 354 s
+2017 12 [0.6474, 2.881, 8.0565] 364 s
+2018 12 [0.688, 2.8869, 8.0552] 374 s
+2019 12 [0.8089, 2.8864, 8.0541] 384 s
+2020 12 [0.751, 2.8528, 8.0507] 394 s
+2021 12 [0.6821, 2.8428, 8.0476] 403 s
+2022 12 [0.7051, 2.8363, 8.0464] 412 s
+2023 12 [0.8308, 2.8706, 8.0458] 422 s
+2024 12 [0.6919, 2.8315, 8.0412] 431 s
+out/cmems_obs-mob_glo_bgc-car_my_irr-i_fgco2.npz 86.440909 MB
+out/cmems_obs-mob_glo_bgc-car_my_irr-i_omega_ar.npz 27.715784 MB
+out/cmems_obs-mob_glo_bgc-car_my_irr-i_ph.npz 25.0762 MB
+INFO - 2026-12-31T03:40:51Z - Selected dataset version: "202603"
+INFO - 2026-12-31T03:40:51Z - Selected dataset part: "default"
+
+## cmems_obs-mob_glo_bgc-car_nrt_irr-i {'time': 23, 'latitude': 720, 'longitude': 1440} 2025-01-01 2026-11-01 [np.str_('fgco2'), np.str_('fgco2_uncertainty'), np.str_('omega_ar'), np.str_('omega_ar_uncertainty'), np.str_('omega_ca'), np.str_('omega_ca_uncertainty'), np.str_('ph'), np.str_('ph_uncertainty'), np.str_('spco2'), np.str_('spco2_uncertainty'), np.str_('talk'), np.str_('talk_uncertainty'), np.str_('tco2'), np.str_('tco2_uncertainty')]
+  @ fgco2 {'long_name': 'Surface downward flux of total CO2', 'standard_name': 'surface_downward_mass_flux_of_carbon_dioxide_expressed_as_carbon', 'units': 'molC m-2 yr-1'}
+  @ fgco2_uncertainty {'long_name': 'Uncertainties (standard deviation) of surface downward flux of total CO2', 'standard_name': 'uncertainty_surface_downward_mass_flux_of_carbon_dioxide_expressed_as_carbon', 'units': 'molC m-2 yr-1'}
+  @ omega_ar {'long_name': 'Saturation state for surface seawater with respect to aragonite', 'standard_name': 'aragonite_saturation_state_in_sea_water', 'units': '-'}
+  @ omega_ar_uncertainty {'long_name': 'Uncertainty (standard deviation) of saturation state for surface seawater with respect to aragonite', 'standard_name': 'uncertainty_aragonite_saturation_state_in_sea_wate', 'units': '-'}
+  @ omega_ca {'long_name': 'Saturation state for surface seawater with respect to calcite', 'standard_name': 'calcite_saturation_state_in_sea_water', 'units': '-'}
+  @ omega_ca_uncertainty {'long_name': 'Uncertainty (standard deviation) of saturation state for surface seawater with respect to calcite', 'standard_name': 'uncertainty_calcite_saturation_state_in_sea_water', 'units': '-'}
+  @ ph {'long_name': 'pH on total scale', 'standard_name': 'sea_water_ph_reported_on_total_scale', 'units': '1'}
+  @ ph_uncertainty {'long_name': 'Uncertainties (standard deviation) of pH on total scale', 'standard_name': 'uncertainty_sea_water_ph_reported_on_total_scale', 'units': '1'}
+  @ spco2 {'long_name': 'Surface aqueous partial pressure of CO2', 'standard_name': 'surface_partial_pressure_of_carbon_dioxide_in_sea_water', 'units': 'micro atm'}
+  @ spco2_uncertainty {'long_name': 'Uncertainties (standard deviation) of surface aqueous partial pressure of CO2', 'standard_name': 'uncertainty_surface_partial_pressure_of_carbon_dioxide_in_sea_water', 'units': 'micro atm'}
+  @ talk {'long_name': 'Total alkalinity in surface seawater', 'standard_name': 'total_alkalinity_in_sea_water', 'units': 'micro mol kg-1'}
+  @ talk_uncertainty {'long_name': 'Uncertainty (standard deviation) of total alkalinity in surface seawater', 'standard_name': 'uncertainty_total_alkalinity_in_sea_water', 'units': 'micro mol kg-1'}
+  @ tco2 {'long_name': 'Surface ocean dissolved inorganic carbon', 'standard_name': 'dissolved_inorganic_carbon_in_sea_water', 'units': 'micro mol kg-1'}
+  @ tco2_uncertainty {'long_name': 'Uncertainty (standard deviation) of surface ocean dissolved inorganic carbon', 'standard_name': 'uncertainty_dissolved_inorganic_carbon_in_sea_water', 'units': 'micro mol kg-1'}
