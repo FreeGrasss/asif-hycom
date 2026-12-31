@@ -1,15 +1,32 @@
-import copernicusmarine as cm, numpy as np, pandas as pd, time, os
-T0=time.time()
-def box(ds,t0,t1):
-    D=cm.open_dataset(dataset_id=ds,service="arco-time-series"); V=[v for v in ("dX_mean","dY_mean","dXY_count","dX_std") if v in D]
-    B=D[V].sel(longitude=slice(-30,30),latitude=slice(77,84),time=slice(t0,t1)); return B.isel(longitude=slice(0,None,5))
-jobs=[(str(y),"cmems_obs-si_glo_phy-drift-north_my_l4_P1D-m",f"{y}-01-01",f"{y}-12-31") for y in range(2014,2027)]+[("nrt","cmems_sat-si_glo_drift_nrt_north_d","2026-09-01","2026-12-31")]
-for n,ds,a,b in jobs:
-    for go in range(3):
-        try:
-            z=box(ds,a,b).load(); break
-        except Exception as e: print(n,"again",repr(e)[:200],flush=True); time.sleep(20)
-    q=lambda v,k: np.where(np.isfinite(v),np.round(v*k),-32768).clip(-32768,32767).astype(np.int16)
-    np.savez_compressed(f"out/sar_{n}.npz",dx=q(z.dX_mean.values,20),dy=q(z.dY_mean.values,20),n=np.nan_to_num(z.dXY_count.values).clip(0,255).astype(np.uint8) if "dXY_count" in z else 0,lat=z.latitude.values,lon=z.longitude.values,time=z.time.values.astype("datetime64[h]").astype(np.int64))
-    print(n,dict(z.sizes),str(z.time.values[0])[:16],str(z.time.values[-1])[:16],"filled %.2f"%np.isfinite(z.dX_mean.values).mean(),round(os.path.getsize(f"out/sar_{n}.npz")/1e6,1),"MB",round(time.time()-T0),"s",flush=True)
-D=cm.open_dataset(dataset_id="cmems_obs-si_glo_phy-drift-north_my_l4_P1D-m",service="arco-time-series"); print(dict(D.attrs)); print("@ time",dict(D.time.attrs)); [print("@",v,dict(D[v].attrs)) for v in D.data_vars]
+import copernicusmarine as cm, numpy as np, time, os, json
+T0=time.time(); P="MULTIOBS_GLO_BIO_CARBON_SURFACE_MYNRT_015_008"
+c=cm.describe(product_id=P,disable_progress_bar=True); ids=[]
+for p in c.products:
+    print("@",p.title,"|",(p.description or "")[:1800],flush=True)
+    for d in p.datasets:
+        ids.append(d.dataset_id); print("-",d.dataset_id,d.dataset_name)
+        for v in d.versions[:1]:
+            for q in v.parts[:1]:
+                for s in q.services[:1]: print("   ",[x.short_name for x in s.variables])
+def yearly(ds):
+    D=cm.open_dataset(dataset_id=ds,service="arco-time-series"); print("\n##",ds,dict(D.sizes),str(D.time.values[0])[:10],str(D.time.values[-1])[:10],list(D.data_vars),flush=True)
+    for v in D.data_vars: print("  @",v,{k:str(x)[:160] for k,x in D[v].attrs.items() if k in("long_name","units","standard_name","comment","valid_min","valid_max")})
+    return D
+for ds in ids:
+    try: D=yearly(ds)
+    except Exception as e: print(ds,"no",repr(e)[:300]); continue
+    if D.sizes.get("time",0)<200: continue
+    V=[v for v in D.data_vars if v.lower() in("ph","omega_ar","spco2","fgco2","ph_uncertainty","omega_ar_uncertainty","fgco2_uncertainty","spco2_uncertainty")]; la,lo=[k for k in D.dims if k.startswith("lat")][0],[k for k in D.dims if k.startswith("lon")][0]; w=np.cos(np.radians(D[la].values))[:,None]; Y=sorted(set(D.time.dt.year.values.tolist())); out,ser={},[]
+    for y in Y:
+        for go in range(3):
+            try: z=D[V].sel(time=str(y)).load(); break
+            except Exception as e: print(y,"again",repr(e)[:160],flush=True); time.sleep(15)
+        for k in range(z.sizes["time"]):
+            row=[str(z.time.values[k])[:10]]
+            for v in V:
+                a=z[v].values[k]; m=np.isfinite(a); n=m&(D[la].values[:,None]>66.56); row+=[float((a*w)[m].sum()/(m*w).sum()) if m.any() else None, float((a*w)[n].sum()/(n*w).sum()) if n.any() else None]
+            ser.append(row)
+        for v in V:
+            a=np.nanmean(z[v].values,0); h=a[:a.shape[0]//2*2].reshape(a.shape[0]//2,2,a.shape[1]//2,2); out.setdefault(v,[]).append(np.nanmean(h,(1,3)).astype(np.float32))
+        print(y,z.sizes["time"],[round(float(np.nanmean(out[v][-1])),3) for v in V],round(time.time()-T0),"s",flush=True)
+    np.savez_compressed(f"out/{ds[:60]}.npz",years=np.array(Y),lat=D[la].values,lon=D[lo].values,**{v:np.array(o).astype(np.float16) if v.lower().startswith(("ph","omega")) else np.array(o) for v,o in out.items()}); json.dump({"vars":V,"rows":ser},open(f"out/{ds[:60]}.json","w")); print(os.path.getsize(f"out/{ds[:60]}.npz")/1e6,"MB")
