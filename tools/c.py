@@ -16,7 +16,9 @@ for ds in ids:
     try: D=yearly(ds)
     except Exception as e: print(ds,"no",repr(e)[:300]); continue
     if D.sizes.get("time",0)<200: continue
-    V=[v for v in D.data_vars if v.lower() in("ph","omega_ar","spco2","fgco2","ph_uncertainty","omega_ar_uncertainty","fgco2_uncertainty","spco2_uncertainty")]; la,lo=[k for k in D.dims if k.startswith("lat")][0],[k for k in D.dims if k.startswith("lon")][0]; w=np.cos(np.radians(D[la].values))[:,None]; Y=sorted(set(D.time.dt.year.values.tolist())); out,ser={},[]
+    V=[v for v in D.data_vars if v.lower() in("ph","omega_ar","fgco2")]
+    la,lo=[k for k in D.dims if k.startswith("lat")][0],[k for k in D.dims if k.startswith("lon")][0]; w=np.cos(np.radians(D[la].values))[:,None]; Y=sorted(set(D.time.dt.year.values.tolist())); out,ser={},[]
+    SC={"ph":10000,"omega_ar":1000,"fgco2":None}
     for y in Y:
         for go in range(3):
             try: z=D[V].sel(time=str(y)).load(); break
@@ -27,6 +29,13 @@ for ds in ids:
                 a=z[v].values[k]; m=np.isfinite(a); n=m&(D[la].values[:,None]>66.56); row+=[float((a*w)[m].sum()/(m*w).sum()) if m.any() else None, float((a*w)[n].sum()/(n*w).sum()) if n.any() else None]
             ser.append(row)
         for v in V:
-            a=np.nanmean(z[v].values,0); h=a[:a.shape[0]//2*2].reshape(a.shape[0]//2,2,a.shape[1]//2,2); out.setdefault(v,[]).append(np.nanmean(h,(1,3)).astype(np.float32))
-        print(y,z.sizes["time"],[round(float(np.nanmean(out[v][-1])),3) for v in V],round(time.time()-T0),"s",flush=True)
-    np.savez_compressed(f"out/{ds[:60]}.npz",years=np.array(Y),lat=D[la].values,lon=D[lo].values,**{v:np.array(o).astype(np.float16) if v.lower().startswith(("ph","omega")) else np.array(o) for v,o in out.items()}); json.dump({"vars":V,"rows":ser},open(f"out/{ds[:60]}.json","w")); print(os.path.getsize(f"out/{ds[:60]}.npz")/1e6,"MB")
+            with np.errstate(all="ignore"): a=np.nanmean(z[v].values.astype(np.float64),0)
+            f=2 if a.shape[1]>2000 else 1
+            if f==2:
+                h=a[:a.shape[0]//2*2].reshape(a.shape[0]//2,2,a.shape[1]//2,2); a=np.nanmean(h,(1,3))
+            sc=SC[v.lower()]; out.setdefault(v,[]).append(np.where(np.isfinite(a),np.round(a*sc),-32768).astype(np.int16) if sc else a.astype(np.float32))
+        print(y,z.sizes["time"],[round(float(ser[-1][1+2*i]),4) for i in range(len(V))],round(time.time()-T0),"s",flush=True)
+        json.dump({"vars":V,"rows":ser},open(f"out/{ds[:60]}.json","w"))
+    for v,o in out.items():
+        q=f"out/{ds[:50]}_{v}.npz"; np.savez_compressed(q,years=np.array(Y),lat=D[la].values,lon=D[lo].values,scale=SC[v.lower()] or 1,v=np.array(o)); print(q,os.path.getsize(q)/1e6,"MB",flush=True)
+        if os.path.getsize(q)>90e6: os.remove(q); print("too large, left out")
