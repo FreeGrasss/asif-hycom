@@ -1,6 +1,6 @@
 import copernicusmarine as cm, numpy as np, time, os, json
-T0=time.time(); P="MULTIOBS_GLO_BIO_CARBON_SURFACE_MYNRT_015_008"
-c=cm.describe(product_id=P,disable_progress_bar=True); ids=[]
+T0=time.time(); ids=[]
+c=cm.describe(contains=["carbon"],disable_progress_bar=True); print([p.product_id for p in c.products],flush=True); c.products=[p for p in c.products if "015_008" in p.product_id]
 for p in c.products:
     print("@",p.title,"|",(p.description or "")[:1800],flush=True)
     for d in p.datasets:
